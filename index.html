@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png"><link rel="icon" href="icon-192.png"><meta name="theme-color" content="#5b5bd6"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Домашка">
+<title>Домашка</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<style>
+:root{--bg:#fafaf9;--card:#fff;--tx:#18181b;--mut:#71717a;--bd:#e7e5e4;--ac:#5b5bd6;color-scheme:light;padding-top:env(safe-area-inset-top,0px)}
+:root[data-theme=dark]{--bg:#111113;--card:#19191c;--tx:#ececef;--mut:#9a9aa3;--bd:#2a2a2f;--ac:#8b8bf0;color-scheme:dark}
+body{background:var(--bg);color:var(--tx);font-family:Inter,system-ui,sans-serif}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px}
+.mut{color:var(--mut)}
+.btn{background:var(--ac);color:#fff;border-radius:10px;padding:.5rem .9rem;font-weight:500;transition:.15s}.btn:hover{filter:brightness(1.1)}
+.btn2{border:1px solid var(--bd);border-radius:10px;padding:.5rem .9rem;transition:.15s}.btn2:hover{background:var(--bd)}
+.inp{width:100%;background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:.5rem .7rem;color:var(--tx)}
+.chip{font-size:.75rem;padding:.1rem .55rem;border-radius:99px;color:var(--c);background:color-mix(in srgb,var(--c) 14%,transparent)}
+.chk{width:22px;height:22px;border-radius:7px;border:2px solid var(--bd);flex:none;display:grid;place-items:center;font-size:13px;color:#fff;transition:.15s;margin-top:2px}.chk.on{background:var(--ac);border-color:var(--ac)}
+.ib{opacity:.55;padding:.2rem .4rem;border-radius:8px}.ib:hover{opacity:1;background:var(--bd)}
+.nv{padding:.5rem .6rem;border-radius:10px;color:var(--mut);transition:.15s;font-size:.8rem}.nv.on{background:var(--bd);color:var(--tx);font-weight:600}
+@media(min-width:768px){.nv{font-size:.95rem;text-align:left}}
+.nav{background:var(--card);border-top:1px solid var(--bd);padding-bottom:calc(.5rem + env(safe-area-inset-bottom,0px))}
+@media(min-width:768px){.nav{border-top:0;border-right:1px solid var(--bd)}}
+.sel{background:var(--ac);color:#fff}.today{border:1px solid var(--ac)}.dot{width:6px;height:6px;border-radius:9px;display:block}
+.bar{height:8px;border-radius:9px;background:var(--bd);overflow:hidden}.bar i{display:block;height:100%;background:var(--ac);border-radius:9px;transition:width .5s}
+.sw{width:42px;height:24px;border-radius:99px;background:var(--bd);position:relative;transition:.2s}.sw::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:99px;background:#fff;transition:.2s}.sw.on{background:var(--ac)}.sw.on::after{left:21px}
+html{-webkit-tap-highlight-color:transparent}body{overflow-x:hidden}.inp{font-size:16px}
+.nv{display:flex;flex-direction:column;align-items:center;gap:2px;flex:1;min-width:0;padding:.35rem .1rem;font-size:.68rem;line-height:1.1}.nv b{font-size:1.3rem;line-height:1;font-weight:400}
+.ib{padding:.55rem .65rem;font-size:1.1rem}.chk{width:28px;height:28px;margin-top:0}
+@media(min-width:768px){.nv{flex-direction:row;gap:.6rem;flex:none;font-size:.95rem;padding:.5rem .75rem}.nv b{font-size:1rem}.ib{padding:.2rem .4rem;font-size:1rem}.chk{width:22px;height:22px;margin-top:2px}}
+:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app"></div><div id="modal"></div><div id="toast" class="fixed left-1/2 -translate-x-1/2 bottom-40 md:bottom-6 z-40 w-[92%] max-w-sm text-center"></div>
+<button data-a="add" aria-label="Добавить задание (N)" class="btn fixed right-4 bottom-[calc(5.5rem+env(safe-area-inset-bottom,0px))] md:bottom-6 md:right-6 z-20 h-14 w-14 !rounded-full text-3xl shadow-lg">+</button>
+<script>
+const K='hw.v1',DN=['Пн','Вт','Ср','Чт','Пт','Сб','Вс'],PR=['','низкий','средний','высокий'],PC=['','#94a3b8','#f59e0b','#ef4444'];
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const iso=d=>{const p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())};
+const T=()=>iso(new Date());
+const addD=(s,n)=>{const d=new Date(s+'T00:00');d.setDate(d.getDate()+n);return iso(d)};
+const dow=s=>new Date(s+'T00:00').getDay();
+const fd=s=>new Date(s+'T00:00').toLocaleDateString('ru-RU',{day:'numeric',month:'short'});
+const rel=s=>{const d=Math.round((new Date(s+'T00:00')-new Date(T()+'T00:00'))/864e5);return d<0?'Просрочено: '+fd(s):d==0?'Сегодня':d==1?'Завтра':fd(s)};
+const col=s=>{let h=0;for(const c of s)h=(h*31+c.charCodeAt(0))%360;return`hsl(${h} 65% 52%)`};
+const seed=()=>{const TM=['','08:30','09:25','10:10','10:55','11:40','12:45','13:50','14:40','15:30','16:15'],l=(a,b,s,te)=>{const o=[];for(let n=a;n<=b;n++)o.push({s,t:TM[n],te,n:String(n)});return o};
+const KZ='Казахский язык и литература Я1',RU='Русский язык и литература Я2',EN='Английский язык',MA='Математика',PH='Физика',CH='Химия',BI='Биология',RB='Робототехника';
+return{1:[...l(1,2,KZ,'Реймбаева А., ХБ-102'),...l(3,4,'Искусство','Abayeva G., 303'),...l(5,6,BI,'Ubisheva T., ХБ-302'),...l(7,8,'История Казахстана','Eszhanova G., 107'),...l(9,9,'Воркаут','Niyazaliev A., 118 б/с')],
+2:[...l(1,2,EN,'Alimbekova R., Т-101'),...l(3,4,'Физкультура','Rambergenov E., 117 м/с'),...l(5,6,MA,'Bekzatkan A., Т-102'),...l(7,8,CH,'Dautova N., ХБ-206'),...l(9,9,RB,'Rybalkin M., 220'),...l(10,10,'Подг. к олимп. по английскому','Alimbekova R., Т-101')],
+3:[...l(1,2,RU,'Kurmanaliyeva A., Т-304'),...l(3,4,'Информатика','Myrzakov N., 210'),...l(5,6,EN,'Alimbekova R., Т-101'),...l(7,8,PH,'Augambaeva L., ФМ-204'),...l(9,10,RB,'Rybalkin M., 220')],
+4:[...l(1,1,'Право','Адилов М., ФМ-201'),...l(2,3,KZ,'Реймбаева А., ХБ-104'),...l(4,4,RU,'Kurmanaliyeva A., Т-304'),...l(5,6,MA,'Bekzatkan A., Т-105'),...l(7,7,CH,'Dautova N., ХБ-206'),...l(8,8,'Всемирная история','Eralieva_L., Т-105'),...l(9,10,'Подг. к олимп. по математике','Bukharbekova B., Т-104'),...l(9,10,'Подг. к олимп. по биологии','Ubisheva T., ХБ-302')],
+5:[...l(1,1,BI,'Ubisheva T., ХБ-302'),...l(2,3,MA,'Bekzatkan A., Т-102'),...l(4,4,PH,'Augambaeva L., ФМ-204'),...l(5,6,'География','Sopbekova G., 205'),...l(7,7,KZ,'Реймбаева А., 218'),...l(8,8,'Час развития','Alieva G., ФМ-302')],6:[]}};
+let S;try{S=JSON.parse(localStorage.getItem(K)||'null')}catch(e){}
+S=S||{tasks:[],sched:seed(),set:{theme:matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light',time:'18:00',notify:false},last:''};
+if(S.sv!==2){S.sched=seed();S.sv=2;try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}}
+const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){toast('Не удалось сохранить: закончилось место. Удалите часть фото.')}};
+let pg='dash',cm=0,sd=T(),SD=Math.min(Math.max(dow(T()),1),6),Q='',F='',tab='act',P='',ED='';
+const subs=()=>[...new Set([...Object.values(S.sched).flat().map(l=>l.s),...S.tasks.map(t=>t.subj)])].sort();
+const nextL=s=>{for(let n=1;n<=14;n++){const d=addD(T(),n);if((S.sched[dow(d)]||[]).some(l=>l.s.toLowerCase()==s.toLowerCase()))return d}return addD(T(),1)};
+function toast(m){const e=$('#toast');e.innerHTML=`<div class="card px-4 py-2 text-sm shadow-lg">${esc(m)}</div>`;clearTimeout(toast.t);toast.t=setTimeout(()=>e.innerHTML='',6000)}
+
+const card=t=>`<div class="card flex items-start gap-3 p-3 ${t.done?'opacity-60':''}" style="border-left:3px solid ${PC[t.pr]}"><button data-a="tg" data-id="${t.id}" class="chk ${t.done?'on':''}" aria-label="Отметить выполненным">${t.done?'✓':''}</button><div class="min-w-0 flex-1"><div class="flex flex-wrap items-center gap-2"><span class="chip" style="--c:${col(t.subj)}">${esc(t.subj)}</span><span class="text-xs ${t.due<T()&&!t.done?'text-red-500 font-medium':'mut'}">${rel(t.due)}</span><span class="text-xs mut">${PR[t.pr]}</span></div><p class="mt-1 break-words ${t.done?'line-through':''}">${esc(t.text)}</p>${t.note?`<p class="text-sm mut break-words">${esc(t.note)}</p>`:''}${t.photo?`<img data-a="ph" data-id="${t.id}" src="${t.photo}" alt="Фото задания" class="mt-2 h-16 rounded-lg cursor-zoom-in">`:''}</div><div class="flex"><button data-a="ed" data-id="${t.id}" class="ib" aria-label="Изменить">✎</button><button data-a="del" data-id="${t.id}" class="ib" aria-label="Удалить">🗑</button></div></div>`;
+const empty=m=>`<div class="card p-6 text-center mut">${m}</div>`;
+const list=a=>a.length?`<div class="space-y-2">${a.map(card).join('')}</div>`:'';
+const H=s=>`<h2 class="mb-2 mt-6 font-semibold">${s}</h2>`;
+const stat=(n,l,c)=>`<div class="card p-4"><div class="text-3xl font-bold ${c||''}">${n}</div><div class="text-sm mut">${l}</div></div>`;
+const bar=(l,v,mx,c)=>`<div class="mb-2"><div class="flex justify-between text-sm"><span>${esc(l)}</span><span class="mut">${v}</span></div><div class="bar"><i style="width:${mx?v/mx*100:0}%;${c?'background:'+c:''}"></i></div></div>`;
+
+function streak(){const ts=S.tasks;if(!ts.length)return 0;const first=ts.reduce((m,t)=>t.given<m?t.given:m,T());let s=0;for(let i=0;i<365;i++){const d=addD(T(),-i);if(d<first)break;if(ts.some(t=>t.due==d&&((t.done&&t.doneAt>d)||(!t.done&&d<T()))))break;s++}return s}
+
+const V={
+dash(){const t=T(),a=S.tasks.filter(x=>!x.done),td=a.filter(x=>x.due==t),od=a.filter(x=>x.due<t),dn=S.tasks.filter(x=>x.done).length,all=S.tasks.filter(x=>x.due==t),pc=all.length?Math.round(all.filter(x=>x.done).length/all.length*100):(od.length?0:100);
+const up=a.filter(x=>x.due>t).sort((x,y)=>x.due.localeCompare(y.due)).slice(0,5),hr=new Date().getHours(),g=hr<5?'Доброй ночи':hr<12?'Доброе утро':hr<18?'Добрый день':'Добрый вечер';
+const act=new Set(a.map(x=>x.subj)),miss=[...new Set([...(S.sched[dow(t)]||[]),...(S.sched[dow(addD(t,1))]||[])].map(l=>l.s))].filter(s=>!act.has(s));
+return`<h1 class="text-2xl font-bold">${g}!</h1><p class="mut first-letter:uppercase">${new Date().toLocaleDateString('ru-RU',{weekday:'long',day:'numeric',month:'long'})}</p>
+<div class="mt-4 grid grid-cols-3 gap-3">${stat(td.length,'на сегодня')}${stat(od.length,'просрочено',od.length?'text-red-500':'')}${stat(dn,'выполнено')}</div>
+<div class="card mt-3 p-4"><div class="mb-2 flex justify-between text-sm"><span>Прогресс на сегодня</span><b>${pc}%</b></div><div class="bar"><i style="width:${pc}%"></i></div></div>
+${H('Нужно сделать сейчас')}${od.length+td.length?list([...od,...td]):empty('На сегодня заданий нет. Нажмите + или клавишу N, чтобы записать новое.')}
+${up.length?H('Ближайшие дедлайны')+list(up):''}
+${miss.length?`<div class="card mt-6 p-4"><b>Нет записанных заданий</b><p class="mt-1 text-sm mut">Уроки сегодня и завтра: ${miss.map(s=>`<span class="chip mr-1" style="--c:${col(s)}">${esc(s)}</span>`).join('')}</p></div>`:''}`},
+tasks(){return`<h1 class="text-2xl font-bold">Задания</h1><div class="mt-4 flex flex-wrap gap-2"><input id="q" class="inp !w-auto flex-1" placeholder="Поиск по заданиям" value="${esc(Q)}"><select id="fs" class="inp !w-auto"><option value="">Все предметы</option>${subs().map(s=>`<option ${s==F?'selected':''}>${esc(s)}</option>`).join('')}</select></div>
+<div class="mt-3 flex gap-2"><button data-a="tab" data-t="act" class="nv ${tab=='act'?'on':''}">Активные</button><button data-a="tab" data-t="arch" class="nv ${tab=='arch'?'on':''}">Архив</button></div><div id="list" class="mt-3"></div>`},
+sched(){const L=S.sched[SD]||[],ss=new Set(L.map(l=>l.s)),ts=S.tasks.filter(t=>!t.done&&ss.has(t.subj)).sort((a,b)=>a.due.localeCompare(b.due));
+return`<h1 class="text-2xl font-bold">Расписание</h1><div class="mt-4 flex gap-1">${[1,2,3,4,5,6].map(d=>`<button data-a="day" data-d="${d}" class="nv flex-1 text-center ${d==SD?'on':''}">${DN[d-1]}</button>`).join('')}</div>
+<div class="mt-3 space-y-2">${L.length?L.map((l,i)=>`<div class="card flex items-center gap-3 p-3"><span class="min-w-6 text-center font-semibold mut">${l.n||i+1}</span><div class="min-w-0 flex-1"><span class="chip" style="--c:${col(l.s)}">${esc(l.s)}</span><div class="mt-1 text-xs mut">${esc(l.t)} ${esc(l.te)}</div></div><button data-a="ldel" data-i="${i}" class="ib ml-auto" aria-label="Убрать урок">✕</button></div>`).join(''):empty('В этот день нет уроков.')}</div>
+<form id="lf" class="card mt-3 flex flex-wrap gap-2 p-3"><input name="s" required list="sl" class="inp !w-auto flex-1" placeholder="Предмет"><input name="t" type="time" class="inp !w-auto"><input name="te" class="inp !w-auto flex-1" placeholder="Учитель (необязательно)"><button class="btn">Добавить урок</button></form><datalist id="sl">${subs().map(s=>`<option>${esc(s)}`).join('')}</datalist>
+${H('Задания по предметам этого дня')}${ts.length?list(ts):empty('По этим предметам нет невыполненных заданий.')}`},
+cal(){const b=new Date();b.setDate(1);b.setMonth(b.getMonth()+cm);const y=b.getFullYear(),m=b.getMonth(),off=(b.getDay()+6)%7,n=new Date(y,m+1,0).getDate();let c='';for(let i=0;i<off;i++)c+='<div></div>';
+for(let d=1;d<=n;d++){const s=iso(new Date(y,m,d)),ts=S.tasks.filter(t=>t.due==s&&!t.done);c+=`<button data-a="sd" data-d="${s}" class="flex h-14 flex-col items-center rounded-xl p-1 text-sm transition ${s==sd?'sel':''} ${s==T()?'today':''}"><span>${d}</span><span class="flex gap-0.5">${ts.slice(0,3).map(t=>`<i class="dot" style="background:${col(t.subj)}"></i>`).join('')}</span></button>`}
+const ds=S.tasks.filter(t=>t.due==sd);
+return`<h1 class="text-2xl font-bold">Календарь</h1><div class="card mt-4 p-3"><div class="mb-2 flex items-center justify-between"><button data-a="cm" data-n="-1" class="btn2" aria-label="Прошлый месяц">‹</button><b class="first-letter:uppercase">${b.toLocaleDateString('ru-RU',{month:'long',year:'numeric'})}</b><button data-a="cm" data-n="1" class="btn2" aria-label="Следующий месяц">›</button></div>
+<div class="grid grid-cols-7 gap-1 text-center text-xs mut">${DN.map(d=>`<div>${d}</div>`).join('')}</div><div class="mt-1 grid grid-cols-7 gap-1">${c}</div></div>
+${H(new Date(sd+'T00:00').toLocaleDateString('ru-RU',{weekday:'long',day:'numeric',month:'long'}))}
+${ds.length?`<div class="space-y-3">${ds.map(t=>card(t)+`<div class="-mt-1 flex gap-2"><button data-a="mv" data-id="${t.id}" data-n="-1" class="btn2 text-xs">Перенести на день раньше</button><button data-a="mv" data-id="${t.id}" data-n="1" class="btn2 text-xs">Перенести на день позже</button></div>`).join('')}</div>`:empty('На эту дату дедлайнов нет.')}`},
+stats(){const t=T(),ws=addD(t,-6),inW=S.tasks.filter(x=>x.due>=ws&&x.due<=t),dn=S.tasks.filter(x=>x.done&&x.doneAt>=ws).length,pc=inW.length?Math.round(inW.filter(x=>x.done).length/inW.length*100):0,wd=[0,0,0,0,0,0,0],sj={};
+S.tasks.forEach(x=>{wd[(dow(x.due)+6)%7]++;sj[x.subj]=(sj[x.subj]||0)+1});const se=Object.entries(sj).sort((a,b)=>b[1]-a[1]),sk=streak();
+return`<h1 class="text-2xl font-bold">Статистика</h1><div class="mt-4 grid grid-cols-2 gap-3">${stat(dn,'выполнено за неделю')}${stat(pc+'%','выполнено в срок')}${stat(sk,'дней без просрочек подряд')}${stat(S.tasks.filter(x=>!x.done).length,'ещё в работе')}</div>
+${H('Самые загруженные дни')}<div class="card p-4">${wd.map((v,i)=>bar(DN[i],v,Math.max(...wd),v==Math.max(...wd)&&v?'#ef4444':'')).join('')}</div>
+${H('Предметы с наибольшим числом заданий')}<div class="card p-4">${se.length?se.map(([s,v])=>bar(s,v,se[0][1],col(s))).join(''):'<span class="mut">Пока нет данных.</span>'}</div>`},
+set(){const s=S.set;return`<h1 class="text-2xl font-bold">Настройки</h1><div class="card mt-4 divide-y" style="--tw-divide-opacity:1">
+<div class="flex items-center justify-between p-4"><span>Тёмная тема</span><button data-a="theme" class="sw ${s.theme=='dark'?'on':''}" role="switch" aria-checked="${s.theme=='dark'}" aria-label="Тёмная тема"></button></div>
+<div class="flex items-center justify-between p-4" style="border-top:1px solid var(--bd)"><span>Уведомления в браузере</span><button data-a="ntf" class="sw ${s.notify?'on':''}" role="switch" aria-checked="${s.notify}" aria-label="Уведомления"></button></div>
+<div class="flex items-center justify-between p-4" style="border-top:1px solid var(--bd)"><span>Время ежедневной сводки</span><input id="nt" type="time" value="${s.time}" class="inp !w-auto"></div></div>
+<p class="mt-2 text-sm mut">Сводка показывает, что сдать сегодня и завтра и что просрочено. Напоминания срабатывают, пока сайт открыт во вкладке.</p>
+<div class="mt-4 flex gap-2"><button data-a="test" class="btn2">Проверить уведомление</button><button data-a="reset" class="btn2 text-red-500">Удалить все данные</button></div>`}};
+
+const NAV=[['dash','Главная','🏠'],['tasks','Задания','✅'],['sched','Уроки','🗓'],['cal','Календарь','📅'],['stats','Итоги','📊'],['set','Ещё','⚙️']];
+function render(){document.documentElement.dataset.theme=S.set.theme;
+$('#app').innerHTML=`<nav class="nav fixed bottom-0 inset-x-0 z-10 flex justify-around p-2 md:inset-y-0 md:right-auto md:w-52 md:flex-col md:justify-start md:gap-1 md:p-4"><div class="mb-4 hidden px-2 text-lg font-bold md:block">Домашка</div>${NAV.map(([k,l,ic])=>`<button data-a="nav" data-p="${k}" aria-label="${l}" class="nv ${pg==k?'on':''}"><b>${ic}</b>${l}</button>`).join('')}</nav><main class="mx-auto max-w-3xl p-4 pb-44 md:pb-32 md:ml-52 md:pl-8">${V[pg]()}</main>`;
+if(pg=='tasks')fill()}
+function fill(){let a=S.tasks.filter(t=>(tab=='arch'?t.done:!t.done)&&(!F||t.subj==F)&&(!Q||(t.text+t.subj+t.note).toLowerCase().includes(Q)));
+a.sort((x,y)=>tab=='arch'?(y.doneAt||'').localeCompare(x.doneAt||''):x.due.localeCompare(y.due));
+$('#list').innerHTML=a.length?list(a):empty(tab=='arch'?'Архив пуст: выполненные задания появятся здесь.':'Заданий нет. Нажмите + или клавишу N, чтобы записать новое.')}
+
+function modal(t){t=t||{};P=t.photo||'';ED=t.id||'';
+$('#modal').innerHTML=`<div data-a="x" class="fixed inset-0 z-30 flex items-end justify-center bg-black/40 md:items-center md:p-3"><form id="tf" class="card max-h-[92dvh] w-full max-w-md space-y-3 overflow-auto !rounded-b-none p-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] md:!rounded-b-[14px]"><h2 class="text-lg font-semibold">${ED?'Изменить задание':'Новое задание'}</h2>
+<div><input name="sj" required list="sl" autocomplete="off" class="inp" placeholder="Предмет" value="${esc(t.subj||'')}"><datalist id="sl">${subs().map(s=>`<option>${esc(s)}`).join('')}</datalist><div class="mt-2 flex flex-wrap gap-1">${subs().slice(0,12).map(s=>`<button type="button" data-a="ps" data-s="${esc(s)}" class="chip" style="--c:${col(s)}">${esc(s)}</button>`).join('')}</div></div>
+<textarea name="tx" required rows="2" class="inp" placeholder="Что задали?">${esc(t.text||'')}</textarea>
+<div class="grid grid-cols-2 gap-2"><label class="text-sm mut">Получено<input name="gv" type="date" class="inp" value="${t.given||T()}"></label><label class="text-sm mut">Сдать до<input name="dv" type="date" required class="inp" value="${t.due||addD(T(),1)}"></label></div>
+<label class="block text-sm mut">Приоритет<select name="pr" class="inp">${[1,2,3].map(i=>`<option value="${i}" ${(t.pr||2)==i?'selected':''}>${PR[i][0].toUpperCase()+PR[i].slice(1)}</option>`).join('')}</select></label>
+<textarea name="nt" rows="2" class="inp" placeholder="Заметки">${esc(t.note||'')}</textarea>
+<div><label class="btn2 inline-block cursor-pointer text-sm">📷 Прикрепить фото<input id="pf" type="file" accept="image/*" class="hidden"></label><div id="pv" class="mt-2">${P?`<img src="${P}" class="h-20 rounded-lg" alt="">`:''}</div></div>
+<div class="flex justify-end gap-2"><button type="button" data-a="x" class="btn2">Отмена</button><button class="btn">Сохранить</button></div></form></div>`;
+setTimeout(()=>$('#tf').sj.focus(),30)}
+const close=()=>$('#modal').innerHTML='';
+const rs=f=>new Promise(r=>{const i=new Image;i.onload=()=>{const k=Math.min(1,800/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=i.width*k;c.height=i.height*k;c.getContext('2d').drawImage(i,0,0,c.width,c.height);r(c.toDataURL('image/jpeg',.6))};i.src=URL.createObjectURL(f)});
+
+function notify(){const a=S.tasks.filter(t=>!t.done),t=T(),od=a.filter(x=>x.due<t).length,td=a.filter(x=>x.due==t).length,tm=a.filter(x=>x.due==addD(t,1)).length;
+const m=`Сдать сегодня: ${td}. Сдать завтра: ${tm}. Просрочено: ${od}.`;toast(m);try{if('Notification' in window&&Notification.permission=='granted')new Notification('Домашка',{body:m})}catch(e){}}
+function tick(){const n=new Date(),hm=n.toTimeString().slice(0,5);if(S.set.notify&&hm>=S.set.time&&S.last!==T()){S.last=T();save();notify()}}
+
+const find=id=>S.tasks.find(t=>t.id==id);
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,d=b.dataset;
+if(a=='x'){if(e.target===b||b.tagName=='BUTTON')close();return}
+if(a=='nav'){pg=d.p;render()}
+else if(a=='add')modal();
+else if(a=='tg'){const t=find(d.id);t.done=!t.done;t.doneAt=t.done?T():null;save();render()}
+else if(a=='ed')modal(find(d.id));
+else if(a=='del'){if(confirm('Удалить задание?')){S.tasks=S.tasks.filter(t=>t.id!=d.id);save();render()}}
+else if(a=='ph'){$('#modal').innerHTML=`<div data-a="x" class="fixed inset-0 z-30 grid place-items-center bg-black/70 p-3"><img src="${find(d.id).photo}" class="max-h-full max-w-full rounded-xl" alt="Фото задания"></div>`}
+else if(a=='tab'){tab=d.t;render()}
+else if(a=='day'){SD=+d.d;render()}
+else if(a=='ldel'){S.sched[SD].splice(+d.i,1);save();render()}
+else if(a=='cm'){cm+=+d.n;render()}
+else if(a=='sd'){sd=d.d;render()}
+else if(a=='mv'){const t=find(d.id);t.due=addD(t.due,+d.n);save();sd=t.due;render();toast('Дедлайн перенесён на '+fd(t.due))}
+else if(a=='ps'){const f=$('#tf');f.sj.value=d.s;if(!f.dv.dataset.t)f.dv.value=nextL(d.s)}
+else if(a=='theme'){S.set.theme=S.set.theme=='dark'?'light':'dark';save();render()}
+else if(a=='ntf'){if(S.set.notify){S.set.notify=false;save();render()}else if(!('Notification' in window))toast('Этот браузер не поддерживает уведомления.');else Notification.requestPermission().then(p=>{S.set.notify=p=='granted';if(!S.set.notify)toast('Разрешите уведомления в настройках браузера.');save();render()})}
+else if(a=='test')notify();
+else if(a=='reset'){if(confirm('Удалить все задания и расписание?')){localStorage.removeItem(K);location.reload()}}});
+document.addEventListener('submit',async e=>{e.preventDefault();const f=e.target;
+if(f.id=='tf'){const o={subj:f.sj.value.trim(),text:f.tx.value.trim(),given:f.gv.value,due:f.dv.value,pr:+f.pr.value,note:f.nt.value.trim(),photo:P};if(!o.subj||!o.text)return;
+if(ED)Object.assign(find(ED),o);else S.tasks.push({id:Date.now().toString(36),done:false,doneAt:null,...o});save();close();render();toast('Задание сохранено')}
+if(f.id=='lf'){S.sched[SD].push({s:f.s.value.trim(),t:f.t.value,te:f.te.value.trim()});S.sched[SD].sort((a,b)=>a.t.localeCompare(b.t));save();render()}});
+document.addEventListener('input',e=>{if(e.target.id=='q'){Q=e.target.value.toLowerCase();fill()}if(e.target.name=='dv')e.target.dataset.t=1});
+document.addEventListener('change',async e=>{const t=e.target;
+if(t.id=='fs'){F=t.value;fill()}
+else if(t.id=='nt'){S.set.time=t.value;S.last='';save()}
+else if(t.name=='sj'&&!t.form.dv.dataset.t&&!ED)t.form.dv.value=nextL(t.value);
+else if(t.id=='pf'&&t.files[0]){P=await rs(t.files[0]);$('#pv').innerHTML=`<img src="${P}" class="h-20 rounded-lg" alt="">`}});
+document.addEventListener('keydown',e=>{if(e.key=='Escape')close();if(!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)&&!e.ctrlKey&&!e.metaKey&&!$('#modal').innerHTML&&(e.key=='n'||e.key=='т')){e.preventDefault();modal()}});
+render();tick();setInterval(tick,3e4);
+if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
